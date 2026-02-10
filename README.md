@@ -40,6 +40,14 @@ Project-level skills override user-level. Use project-level for team-specific to
 
 ## Writing a CLI-Wrapping Skill
 
+### Let the Agent Write It
+
+LLMs are excellent at writing their own skills. Rather than hand-authoring everything, give an agent the CLI's documentation (or just its `--help` output), describe the workflow you want, and let it draft the skill. The both examples in this repo were drafted by subagents, then reviewed and refined by a human.
+
+This works even better with a meta-skill — a skill that teaches agents how to write skills. The [writing-skills](https://github.com/obra/superpowers/tree/main/skills/writing-skills) skill from the superpowers toolkit provides the full methodology: SKILL.md structure, description optimization for discoverability, token efficiency, progressive disclosure, and a TDD-based testing approach. Load it into your agent, point it at a CLI, and review what comes back.
+
+The steps below describe the methodology whether you're writing by hand or reviewing what an agent produced.
+
 ### Step 1: Map the CLI's Capabilities
 
 Start with `--help` and the official docs. Identify:
@@ -191,7 +199,7 @@ The best way to validate a CLI skill is to compare agent behavior with and witho
 
 ### For Discipline-Enforcing Skills
 
-If your skill enforces rules that agents might want to shortcut (not just reference material), the testing needs to be more rigorous — pressure scenarios, rationalization tracking, and iterative loophole-closing. The [testing-skills-with-subagents](https://github.com/agentskills/agentskills) skill from the superpowers toolkit provides a full RED-GREEN-REFACTOR methodology for this, including pressure scenario templates and meta-testing techniques.
+If your skill enforces rules that agents might want to shortcut (not just reference material), the testing needs to be more rigorous — pressure scenarios, rationalization tracking, and iterative loophole-closing. The [testing-skills-with-subagents](https://github.com/obra/superpowers/tree/main/skills/testing-skills-with-subagents) skill from the superpowers toolkit provides a full RED-GREEN-REFACTOR methodology for this, including pressure scenario templates and meta-testing techniques.
 
 ## Template and Examples
 
