@@ -1,18 +1,20 @@
-# Writing CLI-Wrapping Agent Skills
+# Writing Agent Skills
 
-A concise guide to writing agent skills that teach AI agents to use command-line tools — like Snowflake's `snow`, GitHub's `gh`, or any CLI — instead of MCP servers or raw REST APIs.
+A concise guide to writing agent skills, using the example of teaching AI agents to use command-line tools — like Snowflake's `snow`, GitHub's `gh`, or any CLI — instead of MCP servers or raw REST APIs.
 
 ## What Are Agent Skills?
 
 [Agent Skills](https://agentskills.io) is an open standard for giving AI agents specialized capabilities. A skill is a directory containing a `SKILL.md` file with instructions agents load on demand. Skills are supported by Cursor, Claude Code, OpenAI Codex, and [many other tools](https://agentskills.io).
 
-For the full specification — frontmatter fields, naming rules, directory conventions — see the [Agent Skills Specification](https://agentskills.io/specification).
+For the full specification — frontmatter fields, naming rules, directory conventions — see the [Agent Skills Specification](https://agentskills.io/specification). Its worth your time looking over this.
 
 ## Why Wrap CLIs Instead of MCP Servers or REST APIs?
 
-CLI tools like `snow`, `gh`, `bq`, and `aws` are purpose-built interfaces that handle authentication, pagination, retries, output formatting, and error handling out of the box. They're already installed and configured in most engineering environments. Writing a skill that teaches an agent to use `gh pr create` takes an afternoon; building and maintaining an MCP server that wraps the GitHub API is a project. CLIs also evolve with the platform — when Snowflake adds a feature to `snow`, your skill benefits immediately without code changes.
+CLI tools like `snow`, `gh`, `bq`, and `aws` are purpose-built interfaces that handle authentication, pagination, retries, output formatting, and error handling out of the box. Writing a skill that teaches an agent to use `gh pr create` takes an afternoon or less; building and maintaining an MCP server that wraps the GitHub API is a project. CLIs also evolve with the platform — when Snowflake adds a feature to `snow`, your skill benefits immediately without code changes.
 
-Skills fill a different niche than MCP servers. An MCP server gives an agent structured tool access with typed inputs and outputs. A CLI skill gives an agent the same capabilities through a tool it already has: a shell. For most teams, CLI skills cover 80% of what an MCP server would provide, with a fraction of the setup and maintenance cost.
+MCP servers also carry a hidden cost: context bloat. Each connected server registers its tools into the agent's context at startup — tool names, descriptions, parameter schemas — whether or not they're relevant to the current task. Connect a few MCP servers and you've consumed thousands of tokens on tool definitions the agent will never use in that session, crowding out the context that actually matters. Skills avoid this entirely through progressive disclosure: only the name and description load at startup (~100 tokens per skill), and the full instructions load only when activated.
+
+A CLI skill gives an agent the same capabilities as an MCP server through a tool it already has: a shell. For most teams, CLI skills cover 80% of what an MCP server would provide, with a fraction of the setup and maintenance cost, and none of the context overhead.
 
 ## Skill Structure (Quick Reference)
 
