@@ -1,6 +1,6 @@
 ---
 name: using-snowflake-cli
-description: Use when exploring Snowflake schemas, running queries, or answering data questions via the snow CLI — covers workflow patterns, output handling, and avoiding context overflow from large results
+description: Use when exploring Snowflake schemas, running queries, or answering data questions via the snow CLI — covers schema discovery, query execution with safe defaults, output format selection, and avoiding context overflow from large results
 ---
 
 # Using Snowflake CLI
@@ -9,66 +9,110 @@ description: Use when exploring Snowflake schemas, running queries, or answering
 
 Execute SQL queries and explore schemas using Snowflake's `snow` CLI. Assumes CLI is pre-configured (auth handled). Focus on efficient exploration and safe result handling.
 
-**Core principle:** Always limit results to avoid context overflow. Explore schema before writing complex queries.
+**Core principle:** Always limit results to avoid context overflow. Explore schema before writing queries.
 
 ## When to Use
 
-- Investigating data structure for dbt development
-- Answering questions about data
-- Validating query logic or model output
-- Exploring unfamiliar schemas
+- Exploring unfamiliar Snowflake schemas (databases, schemas, tables, columns)
+- Running queries to answer data questions
+- Validating query logic or dbt model output
+- Investigating data quality or structure
 
 ## Workflow
 
 ### 1. Context Check
 
-Verify your current database, schema, and warehouse before running anything:
+Before running anything, confirm what database, schema, and warehouse you're connected to. Without this, queries silently run against wrong defaults.
 
 ```bash
 snow sql -q "SELECT CURRENT_DATABASE(), CURRENT_SCHEMA(), CURRENT_WAREHOUSE()" --format JSON
 ```
 
+If the result shows NULLs, set context explicitly:
+
+```bash
+snow sql -q "USE DATABASE my_db; USE SCHEMA my_schema; USE WAREHOUSE my_wh"
+```
+
+Or pass overrides on every command: `--database X --schema Y`
+
 ### 2. Schema Discovery
 
-Start broad, narrow down:
-1. List databases/schemas available
-2. Find relevant tables (search by name pattern)
-3. Inspect table structure (columns, types)
-4. Sample data to understand content
+Start broad, narrow down. Never write a query against a table you haven't inspected.
+
+1. **List databases/schemas** — orient yourself
+2. **Find tables by name** — search with LIKE patterns
+3. **Describe table** — check column names and types before querying
+4. **Sample data** — SELECT with LIMIT to see actual values
+
+Use `snow sql` with SHOW/DESCRIBE SQL rather than `snow object` commands. The `snow object list` TABLE output is often unreadable for wide columns.
+
+```bash
+# List schemas in a database
+snow sql -q "SHOW SCHEMAS IN DATABASE ANALYTICS" --format JSON
+
+# Find tables matching a pattern
+snow sql -q "SHOW TABLES LIKE '%CUSTOMER%' IN SCHEMA ANALYTICS.PUBLIC" --format JSON
+
+# Inspect columns before querying
+snow sql -q "DESCRIBE TABLE ANALYTICS.PUBLIC.CUSTOMERS" --format JSON
+
+# Sample actual data
+snow sql -q "SELECT * FROM ANALYTICS.PUBLIC.CUSTOMERS LIMIT 10" --format JSON
+```
 
 ### 3. Query Execution
 
-**Defaults for exploration:**
-- Always use `LIMIT 100` unless you need more
-- Use `--format JSON` for reliable output (TABLE format mangles wide columns)
-- Use `--format TABLE` only for narrow result sets (few columns, short values)
-- Count rows first if result size is uncertain
+**Defaults for every query:**
+- `LIMIT 100` unless you have a specific reason for more
+- `--format JSON` for reliable output
+- `--silent` to suppress progress messages when output matters
+
+**Before running a query with uncertain result size:**
+
+```bash
+snow sql -q "SELECT COUNT(*) FROM large_table WHERE condition" --format JSON
+```
+
+**Execution modes:**
+
+| Mode | Command | Best For |
+|------|---------|----------|
+| Single query | `snow sql -q "SELECT..."` | Exploration, one-off questions |
+| SQL file | `snow sql -f query.sql` | Multi-statement scripts |
+| With variables | `snow sql -q "SELECT * FROM &{tbl}" -D tbl=customers` | Parameterized queries |
 
 **For large results:**
-- Export to file with `--format CSV`
-- Or aggregate/summarize instead of dumping raw data
+- Export to file: `snow sql -q "SELECT ..." --format CSV > output.csv`
+- Aggregate instead of dumping raw rows
+- Break into smaller queries with pagination (`LIMIT N OFFSET M`)
 
-### 4. Execution Modes
+### 4. Output Handling
 
-| Mode | Command | Use For |
-|------|---------|---------|
-| Single query | `snow sql -q "SELECT..."` | Agent workflows, one-off queries |
-| SQL file | `snow sql -f file.sql` | Multi-statement scripts |
-| REPL | `snow sql` (no args) | Human interactive sessions (not for agents) |
+| Format | When to Use |
+|--------|-------------|
+| JSON | Default. Reliable for any data shape, parseable, handles wide columns |
+| TABLE | Only for narrow results (3-4 short columns). Wraps and mangles on wide data |
+| CSV | Export to file for large results or downstream processing |
+
+**TABLE format will produce garbled output** when tables have many columns or long string values. When in doubt, use JSON.
 
 ## CLI Reference
 
-| Database | CLI | Reference |
-|----------|-----|-----------|
-| Snowflake | `snow` | See [references/snowflake-cli.md](references/snowflake-cli.md) |
+| Tool | Reference |
+|------|-----------|
+| `snow` CLI | See [references/snowflake-cli.md](references/snowflake-cli.md) |
 
 ## Common Mistakes
 
-**Forgetting LIMIT:** Query returns 100k rows, floods context
-**Fix:** Default to `LIMIT 100`, increase only if needed
+**Unbounded query:** `SELECT *` without LIMIT returns thousands of rows, flooding the context window and making the agent unable to continue.
+**Fix:** Always include `LIMIT 100`. Count rows first if result size is uncertain.
 
-**Wrong output format:** TABLE mangles wide data, JSON too verbose for simple queries
-**Fix:** Use `--format JSON` by default; TABLE only for narrow results (3-4 short columns)
+**TABLE format on wide data:** Columns wrap across lines, producing unreadable output that wastes tokens.
+**Fix:** Use `--format JSON` by default. Reserve TABLE for narrow results you want to display to the user.
 
-**Querying before exploring:** Write complex query on wrong table
-**Fix:** DESCRIBE table and sample data first
+**Querying before exploring:** Writing complex joins against the wrong table or wrong column names.
+**Fix:** DESCRIBE the table and sample data with LIMIT 10 before writing any non-trivial query.
+
+**Not checking context:** Running queries without knowing what database/schema is active, then getting "object does not exist" errors or querying the wrong data.
+**Fix:** Always start with the context check query. Use fully-qualified names (`DB.SCHEMA.TABLE`) when working across schemas.

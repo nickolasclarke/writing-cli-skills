@@ -151,6 +151,46 @@ If a section is >100 lines of reference material, it belongs in a separate file.
 
 **Always limit results.** An unbounded `SELECT *` on a production table will dump thousands of rows into the agent's context, consuming the entire window and making the agent useless. Default to `LIMIT 100` and count rows first if the result size is uncertain.
 
+## Testing Your Skill
+
+The best way to validate a CLI skill is to compare agent behavior with and without it. Run two subagents on the same practical task — one naive (no skill), one equipped (skill loaded) — and compare their approaches.
+
+### The Naive-vs-Skilled Comparison
+
+**1. Pick a realistic task** that exercises the skill's workflow:
+
+```
+"Explore the Snowflake database and find all tables related to customers.
+ Show me the schema of the most relevant table and a sample of the data."
+```
+
+**2. Run a naive agent** — a subagent with no access to the skill. Observe:
+- Did it check its current database/schema context?
+- Did it use LIMIT on queries?
+- Did it choose a good output format?
+- Did it describe the table before querying?
+
+**3. Run a skilled agent** — a subagent with the skill loaded. Compare:
+- Does it follow the skill's workflow? (context check → discovery → inspect → query)
+- Does it avoid the pitfalls called out in Common Mistakes?
+- Does it use the recommended flags and output formats?
+
+**4. Evaluate the gap.** If the skilled agent doesn't behave meaningfully better than the naive one, the skill isn't teaching enough — revise and re-test. If the naive agent already does everything right, the skill may not be needed.
+
+### What to Look For
+
+| Signal | Naive Agent (typical) | Skilled Agent (expected) |
+|--------|----------------------|-------------------------|
+| Context check | Skips it | Runs context query first |
+| Exploration | Jumps straight to querying | Lists/describes before querying |
+| Result limits | Forgets LIMIT, floods context | LIMIT 100 by default |
+| Output format | Uses TABLE (garbled on wide data) | Uses JSON by default |
+| Error recovery | Confused by "object not found" | Uses fully-qualified names |
+
+### For Discipline-Enforcing Skills
+
+If your skill enforces rules that agents might want to shortcut (not just reference material), the testing needs to be more rigorous — pressure scenarios, rationalization tracking, and iterative loophole-closing. The [testing-skills-with-subagents](https://github.com/agentskills/agentskills) skill from the superpowers toolkit provides a full RED-GREEN-REFACTOR methodology for this, including pressure scenario templates and meta-testing techniques.
+
 ## Template and Examples
 
 - **[Template](template/using-TOOLNAME/)** — Clone this to start a new CLI skill
